@@ -1,0 +1,11 @@
+@Modul_2_Prosjekt_Oppgave_HostAddress = http://localhost:5143
+
+GET {{Modul_2_Prosjekt_Oppgave_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Modul_2_Prosjekt_Oppgave_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
