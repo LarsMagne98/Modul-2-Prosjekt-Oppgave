@@ -15,14 +15,13 @@ public class UserTask
     public int Id { get; init; }
 
     [Required]
-    [StringLength(100, MinimumLength = 1)]
     public string Title { get; set; } = string.Empty;
 
     [Required]
-    [StringLength(1000, MinimumLength = 1)]
     public string Description { get; set; } = string.Empty;
 
     public bool IsComplete { get; set; }
 
     public DateTime DueDate { get; set; } = DateTime.UtcNow.Date;
+
 }

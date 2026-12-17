@@ -1,58 +1,105 @@
 namespace Repositories;
 
-using Microsoft.EntityFrameworkCore;
+using DTOs;
 using Models;
 
-
-public class TaskContext(DbContextOptions<TaskContext> options) : DbContext(options), ITaskContext
+public sealed class InMemoryTaskRepository : ITaskRepository
 {
-    public DbSet<UserTask> Tasks { get; set; }
-    public int Count => Tasks.Count();
+    private readonly object _gate = new();
+    private readonly List<UserTask> _tasks = [];
+    private int _nextId = 1;
 
-    public async Task<UserTask> AddTask(string title, string description, DateTime dueDate)
+    public Task<IReadOnlyList<UserTask>> GetAllTasksAsync()
     {
-        var newTask = new UserTask(title, description, dueDate);
-        await Tasks.AddAsync(newTask);
-        await SaveChangesAsync();
-        return newTask;
+        lock (_gate)
+        {
+            IReadOnlyList<UserTask> tasks = _tasks.Select(task => Clone(task)).ToList();
+            return Task.FromResult(tasks);
+        }
     }
 
-    public async Task<bool> CompleteTask(int id)
+    public Task<UserTask?> GetTaskByIdAsync(int id)
     {
-        var task = await Tasks.FirstOrDefaultAsync(task => task.Id == id);
-        if (task is null) return false;
-        task.IsComplete = true;
-        await SaveChangesAsync();
-        return true;
+        lock (_gate)
+        {
+            var task = _tasks.Find(item => item.Id == id);
+            return Task.FromResult(task is null ? null : Clone(task));
+        }
     }
 
-    public async Task<bool> DeleteTask(int id)
+    public Task<UserTask> CreateTaskAsync(UserTask task)
     {
-        var task = await Tasks.FirstOrDefaultAsync(task => task.Id == id);
-        if (task is null) return false;
-        Tasks.Remove(task);
-        await SaveChangesAsync();
-        return true;
+        lock (_gate)
+        {
+            var created = Clone(task, _nextId++);
+            _tasks.Add(created);
+            return Task.FromResult(Clone(created));
+        }
     }
 
-    public async Task<List<UserTask>> GetAllTasks()
+    public Task<UserTask?> ReplaceTaskAsync(int id, UserTask task)
     {
-        return await Tasks.ToListAsync();
+        lock (_gate)
+        {
+            var index = _tasks.FindIndex(item => item.Id == id);
+            if (index < 0)
+                return Task.FromResult<UserTask?>(null);
+
+            var replacement = Clone(task, id);
+            _tasks[index] = replacement;
+            return Task.FromResult<UserTask?>(Clone(replacement));
+        }
     }
 
-    public async Task<List<UserTask>> GetPendingTasks()
+    public Task<UserTask?> PatchTaskAsync(int id, PatchTaskRequest patch)
     {
-        return await Tasks.Where(task => !task.IsComplete).ToListAsync();
+        lock (_gate)
+        {
+            var task = _tasks.Find(item => item.Id == id);
+            if (task is null)
+                return Task.FromResult<UserTask?>(null);
+
+            if (patch.Title is not null)
+                task.Title = patch.Title;
+
+            if (patch.Description is not null)
+                task.Description = patch.Description;
+
+            if (patch.IsComplete is { } isComplete)
+                task.IsComplete = isComplete;
+
+            if (patch.DueDate is { } dueDate)
+                task.DueDate = dueDate.UtcDateTime;
+
+            return Task.FromResult<UserTask?>(Clone(task));
+        }
     }
 
-    public async Task<List<UserTask>> GetCompleteTasks()
+    public Task<bool> DeleteTaskAsync(int id)
     {
-        return await Tasks.Where(task => task.IsComplete).ToListAsync();
+        lock (_gate)
+        {
+            var index = _tasks.FindIndex(item => item.Id == id);
+            if (index < 0)
+                return Task.FromResult(false);
+
+            _tasks.RemoveAt(index);
+            return Task.FromResult(true);
+        }
     }
 
-    public async Task<UserTask?> GetTaskById(int id)
+
+    private static UserTask Clone(UserTask task)
     {
-        return await Tasks.AsNoTracking().FirstOrDefaultAsync(task => task.Id == id);
+        return Clone(task, task.Id);
     }
 
+    private static UserTask Clone(UserTask task, int id)
+    {
+        return new UserTask(task.Title, task.Description, task.DueDate)
+        {
+            Id = id,
+            IsComplete = task.IsComplete
+        };
+    }
 }

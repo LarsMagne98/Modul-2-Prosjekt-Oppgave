@@ -1,82 +1,60 @@
-# Oppgaveplan for Task API
+# Task API
 
-## Domene
+Et enkelt ASP.NET Core Minimal API for oppgaver. Data lagres i minnet og forsvinner når API-et startes på nytt.
 
-API-et administrerer oppgaver. Hver oppgave har en unik numerisk `id` og følgende redigerbare felter:
+## Modell
 
-| Felt          | Type                    | Validering                                    |
-| ------------- | ----------------------- | --------------------------------------------- |
-| `title`       | `string`                | Påkrevd, uten bare mellomrom, 1–100 tegn      |
-| `description` | `string`                | Påkrevd, uten bare mellomrom, 1–1000 tegn     |
-| `isComplete`  | `boolean`               | Påkrevd ved oppretting, standardverdi `false` |
-| `dueDate`     | `ISO 8601 UTC-dato/tid` | Påkrevd, gyldig dato og klokkeslett           |
+| Felt | C#-type | Regel |
+| --- | --- | --- |
+| `id` | `int` | Genereres av API-et |
+| `title` | `string` | Påkrevd, trimmes, 1–100 tegn |
+| `description` | `string` | Påkrevd, trimmes, 1–1000 tegn |
+| `isComplete` | `bool` | Status for oppgaven |
+| `dueDate` | `DateTimeOffset` | Påkrevd, gyldig dato/tid |
 
-Tekstfelter trimmes før lagring. `id` opprettes av API-et og skal aldri kunne endres av en klient.
+## Kjøre
 
-## Endepunkter og statuskoder
+```powershell
+dotnet run --project MyAPI/Modul-2-Prosjekt-Oppgave.csproj
+```
 
-| Metode   | Rute          | Beskrivelse                          | Vellykket svar              | Feilsvar                  |
-| -------- | ------------- | ------------------------------------ | --------------------------- | ------------------------- |
-| `GET`    | `/`           | Enkel helse-/informasjonssjekk       | `200`                       | -                         |
-| `GET`    | `/tasks`      | List oppgaver, eventuelt filtrert    | `200`                       | `400` ved ugyldige filtre |
-| `GET`    | `/tasks/{id}` | Hent én oppgave                      | `200`                       | `404` hvis ID ikke finnes |
-| `POST`   | `/tasks`      | Opprett oppgave                      | `201` med `Location`-header | `400` ved ugyldig input   |
-| `PUT`    | `/tasks/{id}` | Full oppdatering av redigerbare felt | `200`                       | `400` eller `404`         |
-| `PATCH`  | `/tasks/{id}` | Delvis oppdatering av valgte felt    | `200`                       | `400` eller `404`         |
-| `DELETE` | `/tasks/{id}` | Slett oppgave                        | `204`                       | `404` hvis ID ikke finnes |
+API-et bruker `http://localhost:5143` fra `launchSettings.json`.
 
-JSON-feil for `400` og `404` skal bruke samme struktur:
+## Endepunkter
+
+| Metode | Rute | Beskrivelse | Svar |
+| --- | --- | --- | --- |
+| GET | `/` | Velkomstinformasjon | 200 |
+| GET | `/tasks` | Alle oppgaver; `title` og `isComplete` kan kombineres | 200, 400 |
+| GET | `/tasks/{id:int}` | Hent én oppgave | 200, 404 |
+| POST | `/tasks` | Opprett oppgave | 201 + Location, 400 |
+| PUT | `/tasks/{id:int}` | Erstatt alle redigerbare felt | 200, 400, 404 |
+| PATCH | `/tasks/{id:int}` | Oppdater 1–2 valgte felt | 200, 400, 404 |
+| DELETE | `/tasks/{id:int}` | Slett oppgave | 204, 404 |
+
+Alle 400- og 404-svar bruker:
 
 ```json
 {
   "error": "Kort beskrivelse",
-  "details": ["Valideringsdetalj"]
+  "details": ["Detalj"]
 }
 ```
 
-## Filtre
+## JSON-eksempler
 
-`GET /tasks` støtter kombinerbare filtre:
-
-- `title`: skriftlig søk i tittelen, case-insensitive
-- `isComplete`: `true` eller `false`
-- `fromDate`: inkluder oppgaver med `dueDate` på eller etter denne datoen
-- `toDate`: inkluder oppgaver med `dueDate` på eller før denne datoen
-
-Eksempler:
-
-```text
-GET /tasks?title=rapport&isComplete=false
-GET /tasks?title=rapport&fromDate=2026-12-16&toDate=2026-12-31
-```
-
-Ugyldige verdier for `isComplete` eller datoer, ugyldige datoområder og negative eller ikke-numeriske ID-er returnerer `400`. `fromDate` må ikke være senere enn `toDate`.
-
-## Request-eksempler
-
-Opprettelse:
+POST og PUT:
 
 ```json
 {
-  "title": "Send rapport",
-  "description": "Send månedsrapporten til prosjektleder",
+  "title": "Lever rapport",
+  "description": "Lever rapporten til veileder",
   "isComplete": false,
   "dueDate": "2026-12-31T12:00:00Z"
 }
 ```
 
-Full oppdatering:
-
-```json
-{
-  "title": "Send endelig rapport",
-  "description": "Send godkjent månedsrapport",
-  "isComplete": true,
-  "dueDate": "2026-12-20T12:00:00Z"
-}
-```
-
-Delvis oppdatering:
+PATCH:
 
 ```json
 {
@@ -84,11 +62,33 @@ Delvis oppdatering:
 }
 ```
 
-## Lokalt oppsett
+## curl-eksempler
 
-API-et kjører lokalt på:
+```powershell
+curl.exe http://localhost:5143/
+curl.exe "http://localhost:5143/tasks?title=plan&isComplete=false"
+curl.exe http://localhost:5143/tasks/1
 
-- HTTP: `http://localhost:5143`
-- HTTPS: `https://localhost:7008`
+curl.exe -X POST http://localhost:5143/tasks `
+  -H "Content-Type: application/json" `
+  -d '{\"title\":\"Ny oppgave\",\"description\":\"Beskrivelse\",\"isComplete\":false,\"dueDate\":\"2026-12-31T12:00:00Z\"}'
 
-Fram til in-memory-repositoriet er implementert kan ikke API-rutene tas i bruk.
+curl.exe -X PUT http://localhost:5143/tasks/1 `
+  -H "Content-Type: application/json" `
+  -d '{\"title\":\"Oppdatert\",\"description\":\"Ny beskrivelse\",\"isComplete\":true,\"dueDate\":\"2027-01-10T12:00:00Z\"}'
+
+curl.exe -X PATCH http://localhost:5143/tasks/1 `
+  -H "Content-Type: application/json" `
+  -d '{\"isComplete\":false}'
+
+curl.exe -X DELETE http://localhost:5143/tasks/1
+```
+
+Feiltilfeller:
+
+```powershell
+curl.exe "http://localhost:5143/tasks?isComplete=kanskje"
+curl.exe http://localhost:5143/tasks/9999
+```
+
+Ferdige forespørsler finnes også i `MyAPI/Modul-2-Prosjekt-Oppgave.http`.

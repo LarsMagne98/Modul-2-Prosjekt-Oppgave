@@ -1,11 +1,52 @@
-@Modul_2_Prosjekt_Oppgave_HostAddress = http://localhost:5143
+@baseUrl = http://localhost:5143
 
-GET {{Modul_2_Prosjekt_Oppgave_HostAddress}}/openapi/v1.json
-Accept: application/json
+### GET /
+GET {{baseUrl}}/
 
-###
+### GET /tasks
+GET {{baseUrl}}/tasks
 
-GET {{Modul_2_Prosjekt_Oppgave_HostAddress}}/weatherforecast/
-Accept: application/json
+### GET /tasks med kombinerte filtre
+GET {{baseUrl}}/tasks?title=plan&isComplete=false
 
-###
+### GET /tasks/{id}
+GET {{baseUrl}}/tasks/1
+
+### POST /tasks
+POST {{baseUrl}}/tasks
+Content-Type: application/json
+
+{
+  "title": "Ny oppgave",
+  "description": "Beskrivelse",
+  "isComplete": false,
+  "dueDate": "2026-12-31T12:00:00Z"
+}
+
+### PUT /tasks/{id}
+PUT {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{
+  "title": "Oppdatert",
+  "description": "Ny beskrivelse",
+  "isComplete": true,
+  "dueDate": "2027-01-10T12:00:00Z"
+}
+
+### PATCH /tasks/{id}
+PATCH {{baseUrl}}/tasks/1
+Content-Type: application/json
+
+{
+  "isComplete": false
+}
+
+### DELETE /tasks/{id}
+DELETE {{baseUrl}}/tasks/1
+
+### 400 - ugyldig filter
+GET {{baseUrl}}/tasks?isComplete=kanskje
+
+### 404 - oppgave finnes ikke
+GET {{baseUrl}}/tasks/9999

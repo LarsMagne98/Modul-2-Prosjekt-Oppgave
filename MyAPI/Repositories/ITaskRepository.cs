@@ -1,15 +1,14 @@
 namespace Repositories;
 
+using DTOs;
 using Models;
 
-public interface ITaskContext
+public interface ITaskRepository
 {
-    int Count { get; }
-    Task<List<UserTask>> GetAllTasks();
-    Task<UserTask?> GetTaskById(int id);
-    Task<List<UserTask>> GetPendingTasks();
-    Task<List<UserTask>> GetCompleteTasks();
-    Task<bool> CompleteTask(int id);
-    Task<bool> DeleteTask(int id);
-    Task<UserTask> AddTask(string title, string description, DateTime dueDate);
+    Task<IReadOnlyList<UserTask>> GetAllTasksAsync();
+    Task<UserTask?> GetTaskByIdAsync(int id);
+    Task<UserTask> CreateTaskAsync(UserTask task);
+    Task<UserTask?> ReplaceTaskAsync(int id, UserTask task);
+    Task<UserTask?> PatchTaskAsync(int id, PatchTaskRequest patch);
+    Task<bool> DeleteTaskAsync(int id);
 }
